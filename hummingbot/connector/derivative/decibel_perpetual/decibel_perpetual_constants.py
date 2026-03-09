@@ -68,9 +68,11 @@ WS_NOTIFICATIONS_CHANNEL = "notifications"
 # WebSocket configuration
 WS_PING_INTERVAL = 30  # seconds
 
-# Transaction configuration (from SDK analysis)
-TX_CONFIRMATION_TIMEOUT = 30.0  # seconds
-TX_POLL_INTERVAL = 1.0  # seconds
+# Transaction configuration
+# Based on Decibel team answer: 40ms block latency, 500ms confirmation
+# Using 2x confirmation time for safety margin
+TX_CONFIRMATION_TIMEOUT = 1.0  # seconds (2x 500ms confirmation time)
+TX_POLL_INTERVAL = 0.1  # seconds (poll every 100ms)
 
 # Rate Limits
 # Based on official Decibel documentation via Geomi

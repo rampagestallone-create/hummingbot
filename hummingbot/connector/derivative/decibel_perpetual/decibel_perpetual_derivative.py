@@ -52,6 +52,7 @@ class DecibelPerpetualDerivative(PerpetualDerivativePyBase):
         self,
         decibel_perpetual_private_key: str,
         decibel_perpetual_api_key: str = "",
+        decibel_perpetual_market_order_slippage: Decimal = Decimal("0.08"),
         trading_pairs: Optional[List[str]] = None,
         trading_required: bool = True,
         domain: str = CONSTANTS.DEFAULT_DOMAIN,
@@ -62,7 +63,8 @@ class DecibelPerpetualDerivative(PerpetualDerivativePyBase):
         Initialize Decibel Perpetual connector.
 
         :param decibel_perpetual_private_key: Aptos private key (hex format, with or without 0x prefix)
-        :param decibel_perpetual_api_key: Optional API key for better rate limits (REST API only)
+        :param decibel_perpetual_api_key: Required API key from geomi.dev for all API access
+        :param decibel_perpetual_market_order_slippage: Slippage for market orders (default 0.08 = 8%)
         :param trading_pairs: List of trading pairs to trade
         :param trading_required: Whether trading is required
         :param domain: Domain to use (mainnet or testnet)
@@ -71,6 +73,7 @@ class DecibelPerpetualDerivative(PerpetualDerivativePyBase):
         """
         self._private_key = decibel_perpetual_private_key
         self._api_key = decibel_perpetual_api_key
+        self._market_order_slippage = decibel_perpetual_market_order_slippage
         self._domain = domain
         self._trading_required = trading_required
         self._trading_pairs = trading_pairs or []
@@ -497,13 +500,13 @@ class DecibelPerpetualDerivative(PerpetualDerivativePyBase):
         4. Waits for confirmation
         5. Returns exchange order ID and timestamp
 
+        Market orders are implemented as IOC orders with slippage:
+        - BUY: limit_price = mark_price * (1 + slippage)
+        - SELL: limit_price = mark_price * (1 - slippage)
+
         :return: (exchange_order_id, timestamp)
         """
         exchange_symbol = await self.exchange_symbol_associated_to_pair(trading_pair)
-
-        # Convert to chain units
-        chain_price = self._convert_price_to_chain_units(trading_pair, price)
-        chain_size = self._convert_size_to_chain_units(trading_pair, amount)
 
         # Determine order side
         is_buy = trade_type == TradeType.BUY
@@ -513,6 +516,31 @@ class DecibelPerpetualDerivative(PerpetualDerivativePyBase):
         # POST_ONLY = Maker only (for LIMIT_MAKER)
         is_ioc = order_type == OrderType.MARKET
         is_post_only = order_type == OrderType.LIMIT_MAKER
+
+        # For market orders, adjust price with slippage
+        if order_type == OrderType.MARKET:
+            # Get current mark price from order book
+            order_book = self.get_order_book(trading_pair)
+            if order_book is None:
+                raise ValueError(f"Order book not available for {trading_pair}")
+
+            # Use mid price as mark price
+            mark_price = (order_book.get_price(True) + order_book.get_price(False)) / Decimal("2")
+
+            # Apply slippage: BUY adds slippage, SELL subtracts slippage
+            if is_buy:
+                price = mark_price * (Decimal("1") + self._market_order_slippage)
+            else:
+                price = mark_price * (Decimal("1") - self._market_order_slippage)
+
+            self.logger().info(
+                f"Market order converted to IOC: mark_price={mark_price}, "
+                f"slippage={self._market_order_slippage}, limit_price={price}"
+            )
+
+        # Convert to chain units
+        chain_price = self._convert_price_to_chain_units(trading_pair, price)
+        chain_size = self._convert_size_to_chain_units(trading_pair, amount)
 
         try:
             self.logger().info(

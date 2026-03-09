@@ -30,11 +30,19 @@ class DecibelPerpetualConfigMap(BaseConnectorConfigMap):
     )
 
     decibel_perpetual_api_key: SecretStr = Field(
-        default=SecretStr(""),
+        default=...,
         json_schema_extra={
-            "prompt": "Enter your Decibel Perpetual API Key from Geomi (optional, for better rate limits)",
+            "prompt": "Enter your Decibel Perpetual API Key from geomi.dev (required for all API access)",
             "is_secure": True,
             "is_connect_key": True,
+            "prompt_on_new": True
+        }
+    )
+
+    decibel_perpetual_market_order_slippage: Decimal = Field(
+        default=Decimal("0.08"),
+        json_schema_extra={
+            "prompt": "Enter market order slippage percentage (default 0.08 = 8%)",
             "prompt_on_new": False
         }
     )
@@ -64,11 +72,19 @@ class DecibelPerpetualTestnetConfigMap(BaseConnectorConfigMap):
     )
 
     decibel_perpetual_testnet_api_key: SecretStr = Field(
-        default=SecretStr(""),
+        default=...,
         json_schema_extra={
-            "prompt": "Enter your Decibel Perpetual Testnet API Key from Geomi (optional)",
+            "prompt": "Enter your Decibel Perpetual Testnet API Key from geomi.dev (required)",
             "is_secure": True,
             "is_connect_key": True,
+            "prompt_on_new": True
+        }
+    )
+
+    decibel_perpetual_testnet_market_order_slippage: Decimal = Field(
+        default=Decimal("0.08"),
+        json_schema_extra={
+            "prompt": "Enter market order slippage percentage (default 0.08 = 8%)",
             "prompt_on_new": False
         }
     )
